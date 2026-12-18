@@ -120,7 +120,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data in ("set_menu_mp", "set_menu_br"):
         section = data.split("_")[-1]
-        menu = SETTINGS_MENU[section]
         context.user_data["set_page"] = 0
         context.user_data["set_section"] = section
         await show_settings(update, context)
@@ -264,18 +263,18 @@ def health():
 def run_bot():
     print("در حال شروع ربات...")
     try:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
         application = Application.builder().token(TOKEN).build()
         application.add_handler(CommandHandler("start", start))
         application.add_handler(CallbackQueryHandler(button_handler))
         print("ربات روشن شد...")
-        application.run_polling()
+        application.run_polling(stop_signals=None)
     except Exception as e:
         print(f"خطا در اجرای ربات: {e}")
 
 if __name__ == "__main__":
-    flask_thread = threading.Thread(
-        target=lambda: app_flask.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
-    )
-    flask_thread.start()
-
-    run_bot()
+    bot_thread = threading.Thread(target=run_bot, daemon=True)
+    bot_thread.start()
+    port = int(os.environ.get("PORT", 8080))
+    app_flask.run(host="0.0.0.0", port=port)

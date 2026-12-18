@@ -264,18 +264,18 @@ def health():
 def run_bot():
     print("در حال شروع ربات...")
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
         application = Application.builder().token(TOKEN).build()
         application.add_handler(CommandHandler("start", start))
         application.add_handler(CallbackQueryHandler(button_handler))
         print("ربات روشن شد...")
-        loop.run_until_complete(application.run_polling())
+        application.run_polling()
     except Exception as e:
         print(f"خطا در اجرای ربات: {e}")
 
 if __name__ == "__main__":
-    bot_thread = threading.Thread(target=run_bot)
-    bot_thread.start()
-    port = int(os.environ.get("PORT", 8080))
-    app_flask.run(host="0.0.0.0", port=port)
+    flask_thread = threading.Thread(
+        target=lambda: app_flask.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
+    )
+    flask_thread.start()
+
+    run_bot()

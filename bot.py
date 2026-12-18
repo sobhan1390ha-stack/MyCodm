@@ -5,7 +5,9 @@ from data import GUNS, PERKS, TRICKS, RANKS, CATEGORIES_KEYS
 from minigame import QUESTIONS
 from settings import SETTINGS_MENU
 from maps import MAPS
-
+import threading
+import os
+from flask import Flask
 logging.basicConfig(level=logging.INFO)
 TOKEN = "9132475845:AAEncU0oNAc5zrVovMzSA9VXKfaJSSwKCL8"
 

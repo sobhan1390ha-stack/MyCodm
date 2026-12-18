@@ -1,15 +1,16 @@
 import logging
+import threading
+import os
+from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 from data import GUNS, PERKS, TRICKS, RANKS, CATEGORIES_KEYS
 from minigame import QUESTIONS
 from settings import SETTINGS_MENU
 from maps import MAPS
-import threading
-import os
-from flask import Flask
+
 logging.basicConfig(level=logging.INFO)
-TOKEN = "9132475845:AAEncU0oNAc5zrVovMzSA9VXKfaJSSwKCL8"
+TOKEN = os.environ.get("TOKEN", "9132475845:AAEncU0oNAc5zrVovMzSA9VXKfaJSSwKCL8")
 
 CAT_BUTTONS = {
     "ar": "🔫 تهاجمی | Assault Rifle",
@@ -55,6 +56,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.answer()
     data = query.data
 
+    # ===== Guns Menu =====
     if data == "menu_guns":
         buttons = [[InlineKeyboardButton(CAT_BUTTONS[c], callback_data=f"cat_{c}")] for c in CATEGORIES_KEYS]
         buttons.append([InlineKeyboardButton("🔙 بازگشت | Back", callback_data="back_main")])
@@ -82,6 +84,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await query.message.reply_text(caption + "\n(⚠️ تصویر یافت نشد | Image not found)")
         return
 
+    # ===== Perks =====
     if data == "menu_perks":
         buttons = [
             [InlineKeyboardButton("🟢 سبز | Green", callback_data="perk_green")],
@@ -98,11 +101,13 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(PERKS[p], reply_markup=InlineKeyboardMarkup(buttons))
         return
 
+    # ===== Tricks =====
     if data == "menu_tricks":
         buttons = [[InlineKeyboardButton("🔙 بازگشت | Back", callback_data="back_main")]]
         await query.edit_message_text(TRICKS, reply_markup=InlineKeyboardMarkup(buttons))
         return
 
+    # ===== Settings =====
     if data == "menu_settings":
         buttons = [
             [InlineKeyboardButton("🎮 مولتی‌پلیر | Multiplayer", callback_data="set_menu_mp")],
@@ -115,9 +120,47 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data in ("set_menu_mp", "set_menu_br"):
         section = data.split("_")[-1]
         menu = SETTINGS_MENU[section]
-        buttons = [[InlineKeyboardButton(v[0], callback_data=f"setting_{k}")] for k, v in menu["items"].items()]
+        # صفحه‌بندی: هر صفحه ۱۰ دکمه
+        page = context.user_data.get("set_page", 0)
+        items = list(menu["items"].items())
+        per_page = 10
+        start_idx = page * per_page
+        end_idx = start_idx + per_page
+        page_items = items[start_idx:end_idx]
+        buttons = [[InlineKeyboardButton(v[0], callback_data=f"setting_{k}")] for k, v in page_items]
+        nav = []
+        if page > 0:
+            nav.append(InlineKeyboardButton("⬅️ قبلی | Prev", callback_data=f"setpage_{section}_{page-1}"))
+        if end_idx < len(items):
+            nav.append(InlineKeyboardButton("بعدی | Next ➡️", callback_data=f"setpage_{section}_{page+1}"))
+        if nav:
+            buttons.append(nav)
         buttons.append([InlineKeyboardButton("🔙 بازگشت | Back", callback_data="menu_settings")])
-        await query.edit_message_text(menu["title"], reply_markup=InlineKeyboardMarkup(buttons))
+        await query.edit_message_text(f"{menu['title']}\n\nصفحه {page+1}:", reply_markup=InlineKeyboardMarkup(buttons))
+        return
+
+    if data.startswith("setpage_"):
+        parts = data.split("_")
+        section = parts[1]
+        page = int(parts[2])
+        context.user_data["set_page"] = page
+        # دوباره منوی همون بخش رو باز کن
+        menu = SETTINGS_MENU[section]
+        items = list(menu["items"].items())
+        per_page = 10
+        start_idx = page * per_page
+        end_idx = start_idx + per_page
+        page_items = items[start_idx:end_idx]
+        buttons = [[InlineKeyboardButton(v[0], callback_data=f"setting_{k}")] for k, v in page_items]
+        nav = []
+        if page > 0:
+            nav.append(InlineKeyboardButton("⬅️ قبلی | Prev", callback_data=f"setpage_{section}_{page-1}"))
+        if end_idx < len(items):
+            nav.append(InlineKeyboardButton("بعدی | Next ➡️", callback_data=f"setpage_{section}_{page+1}"))
+        if nav:
+            buttons.append(nav)
+        buttons.append([InlineKeyboardButton("🔙 بازگشت | Back", callback_data="menu_settings")])
+        await query.edit_message_text(f"{menu['title']}\n\nصفحه {page+1}:", reply_markup=InlineKeyboardMarkup(buttons))
         return
 
     if data.startswith("setting_"):
@@ -131,6 +174,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons))
         return
 
+    # ===== Minigame =====
     if data == "menu_minigame":
         context.user_data["mg_index"] = 0
         context.user_data["mg_score"] = 0
@@ -158,11 +202,13 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await show_question(update, context)
         return
 
+    # ===== Ranks =====
     if data == "menu_ranks":
         buttons = [[InlineKeyboardButton("🔙 بازگشت | Back", callback_data="back_main")]]
         await query.edit_message_text(RANKS, reply_markup=InlineKeyboardMarkup(buttons))
         return
 
+    # ===== Maps =====
     if data == "menu_maps":
         context.user_data["map_page"] = 0
         await show_maps(update, context)
@@ -181,6 +227,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons))
         return
 
+    # ===== Back to Main =====
     if data == "back_main":
         await main_menu(update, context)
         return
@@ -213,12 +260,22 @@ async def show_maps(update: Update, context: ContextTypes.DEFAULT_TYPE):
     buttons.append([InlineKeyboardButton("🔙 بازگشت | Back", callback_data="back_main")])
     await query.edit_message_text(f"🗺 نقشه‌ها (صفحه {page+1}):\n🗺 Maps (Page {page+1}):", reply_markup=InlineKeyboardMarkup(buttons))
 
-def main():
-    app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(button_handler))
+# ===== Flask for Render =====
+app_flask = Flask(__name__)
+
+@app_flask.route('/')
+def health():
+    return "Bot is running!"
+
+def run_bot():
+    application = Application.builder().token(TOKEN).build()
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CallbackQueryHandler(button_handler))
     print("ربات روشن شد...")
-    app.run_polling()
+    application.run_polling()
 
 if __name__ == "__main__":
-    main()
+    bot_thread = threading.Thread(target=run_bot)
+    bot_thread.start()
+    port = int(os.environ.get("PORT", 8080))
+    app_flask.run(host="0.0.0.0", port=port)

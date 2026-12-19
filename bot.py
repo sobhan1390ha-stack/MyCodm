@@ -72,16 +72,17 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("🔫 یک اسلحه انتخاب کنید:\n🔫 Select a gun:", reply_markup=InlineKeyboardMarkup(buttons))
         return
 
+    # ===== نمایش گان با لینک خام گیت‌هاب =====
     if data.startswith("gun_"):
         key = data.split("_", 1)[1]
         gun = GUNS.get(key)
         if gun:
             att = gun["attachment"]
             caption = f"🔫 {gun['name']}\n\n🛠 {att['name']}"
+            raw_url = f"https://raw.githubusercontent.com/sobhan1390ha-stack/MyCodm/main/{att['img']}"
             try:
-                with open(att["img"], "rb") as photo:
-                    await query.message.reply_photo(photo=photo, caption=caption)
-            except FileNotFoundError:
+                await query.message.reply_photo(photo=raw_url, caption=caption)
+            except Exception:
                 await query.message.reply_text(caption + "\n(⚠️ تصویر یافت نشد | Image not found)")
         return
 
